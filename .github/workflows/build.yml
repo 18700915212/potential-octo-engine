@@ -1,0 +1,19 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  b:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q YanKey-mobile.zip -d src
+      - run: |
+          R=$(dirname "$(find src -name project.yml | head -1)")
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd "$R" && xcodegen generate && xcodebuild -project YanKey.xcodeproj -scheme YanKeyApp -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO clean build
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          mkdir -p Payload && cp -R "$APP" Payload/ && zip -qr "$GITHUB_WORKSPACE/YanKey-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YanKey-unsigned-ipa
+          path: YanKey-unsigned.ipa
